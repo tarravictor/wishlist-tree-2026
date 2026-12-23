@@ -11,7 +11,7 @@ Plain HTML, CSS and JavaScript in one file. No build step, no dependencies, no b
 ## Features
 
 - **A living tree** drawn on canvas, with ornaments whose shape shows the category and whose colour shows the person
-- **Wishes** with price range, link and note. Edit, remove and undo
+- **Wishes** with a picture, price range, link and note. Edit, remove and undo
 - **Secret claims.** A claimed ornament gets a ribbon and a tick. Nobody is told who claimed it
 - **Filters** for one friend, or unclaimed wishes only
 - **Share links** that carry the tree inside the URL. Opening one merges it with what you already have
@@ -67,6 +67,7 @@ Move `extras/pages.yml` to `.github/workflows/pages.yml` and set the Pages sourc
 There is no server. Each browser keeps its own copy of the tree, and links bring copies together.
 
 - A link is a **snapshot**. After adding or claiming something, send a fresh link to the group.
+- **Pictures:** an image link travels in the share link. An uploaded photo is too big for one, so use **Share → Send as a file**. Friends load it with **Share → Open a tree file**. Photos are shrunk and stripped of location data before saving, and one tree holds about 40 of them.
 - Merging keeps the newest version of each wish. If two people claim the same wish, the earlier claim wins and the other person is told when they open the newer link.
 - The tree and the links only ever say a wish is claimed. **Who** claimed it stays on the claimer's device.
 - This is friendly secrecy, not security. People sharing one device can switch names, and posting a fresh link right after claiming is a hint in itself.

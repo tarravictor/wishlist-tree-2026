@@ -268,6 +268,17 @@ legend{margin-bottom:.4rem}
 .status{display:flex;align-items:center;gap:.75rem;padding:.75rem 1rem;border-radius:16px;background:var(--field)}
 .status .mascot{width:48px;flex:none}
 .steps{display:grid;gap:.6rem;padding-left:1.3rem;margin:0}
+.pick{display:flex;align-items:center;gap:.75rem}
+.pick .thumb{width:84px;height:84px;flex:none;border-radius:16px;object-fit:cover;background:var(--field);border:1px solid var(--line-strong)}
+.pick .btn{position:relative;flex:1;cursor:pointer}
+.pick .btn input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pick .btn:has(:focus-visible){outline:3px solid var(--focus);outline-offset:3px}
+.shot{display:block;width:100%;max-height:min(46dvh,360px);object-fit:contain;border-radius:18px;background:var(--field)}
+.badge{position:absolute;right:0;top:calc(var(--s)*.66);width:38%;aspect-ratio:1;border-radius:50%;object-fit:cover;border:2px solid #f5fffc;background:#f5fffc;box-shadow:0 2px 8px #0007}
+.peek img{display:block;width:100%;height:120px;object-fit:cover;border-radius:10px;margin-bottom:.6rem}
+.filebtn{position:relative;overflow:hidden}
+.filebtn input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.filebtn:has(:focus-visible){outline:3px solid var(--focus);outline-offset:3px}
 .credit{text-align:center;justify-items:center}
 .credit .mascot{width:130px}
 .credit .dlg-head{width:100%}
@@ -345,7 +356,7 @@ legend{margin-bottom:.4rem}
   #toasts{inset:calc(.6rem + env(safe-area-inset-top)) 0 auto}
   .egg{margin-left:auto}
   /* Dialogs become bottom sheets; the title and the save button stay in reach */
-  dialog{width:100%;max-width:none;max-height:90dvh;margin:auto 0 0;border-radius:28px 28px 0 0;border-width:1px 0 0}
+  dialog{width:100%;max-width:none;max-height:90dvh;margin:auto 0 0;scroll-padding:5rem 0 6.5rem;border-radius:28px 28px 0 0;border-width:1px 0 0}
   dialog[open]{animation:sheet .32s cubic-bezier(.2,.9,.3,1)}
   .dlg{padding:0 1.25rem calc(1.25rem + env(safe-area-inset-bottom))}
   .dlg-head{position:sticky;top:0;z-index:3;margin:0 -1.25rem;padding:.9rem 1.25rem .6rem;background:var(--glass-solid)}
@@ -455,6 +466,11 @@ legend{margin-bottom:.4rem}
   <fieldset><legend>Ornament shape</legend><div class="opts" id="wCats"></div></fieldset>
   <div class="field"><label for="wPrice">Price range</label><select id="wPrice"></select></div>
   <div class="field"><label for="wLink">Link (optional)</label><input type="url" id="wLink" maxlength="500" inputmode="url" placeholder="https://" autocomplete="off" aria-describedby="wLinkErr"><p class="err" id="wLinkErr" role="alert"></p></div>
+  <fieldset><legend>Picture (optional)</legend>
+    <div class="pick"><img class="thumb" id="wThumb" alt="Your picture" hidden><span class="btn"><input type="file" id="wPhoto" accept="image/*" aria-label="Choose a photo"><span id="wPhotoText">Choose a photo</span></span><button class="icon" type="button" id="wPhotoX" aria-label="Remove picture" hidden>✕</button></div>
+    <p class="err" id="wPhotoErr" role="alert"></p>
+    <div class="field" id="wImgRow" style="margin-top:.6rem"><label for="wImg">Or paste an image link</label><input type="url" id="wImg" maxlength="500" inputmode="url" placeholder="https://" autocomplete="off" aria-describedby="wImgErr"><p class="err" id="wImgErr" role="alert"></p></div>
+  </fieldset>
   <div class="field"><label for="wNote">Note (optional)</label><textarea id="wNote" maxlength="240" aria-describedby="wNoteHint"></textarea><small id="wNoteHint">Size, colour, or anything that helps someone get it right.</small></div>
   <button class="btn main" type="submit" id="wSave">Hang it on the tree</button>
 </form></dialog>
@@ -467,6 +483,8 @@ legend{margin-bottom:.4rem}
   <div class="field"><label for="shWhat">What to share</label><select id="shWhat"></select></div>
   <div class="field"><label for="shLink">Link</label><input type="text" id="shLink" readonly><small id="shHint"></small></div>
   <div class="row"><button class="btn main" type="button" id="shCopy">Copy link</button><button class="btn" type="button" id="shNative">Send with…</button></div>
+  <p id="shPhotos" class="status" hidden></p>
+  <div class="row"><button class="btn" type="button" id="shFile">Send as a file</button><label class="btn filebtn"><input type="file" id="shOpen" aria-label="Open a tree file">Open a tree file</label></div>
   <p class="muted">Links are a snapshot. After you add or claim something, send a fresh one so nobody buys the same gift twice. Claims travel as “taken”, never with a name.</p>
 </div></dialog>
 
@@ -525,14 +543,15 @@ const CONFIG = {
 
 /* ============================================================
    Model: pure functions, no DOM
-   State: { v, friends:[{id,name,color,face,u}], items:[{id,owner,title,cat,price,link,note,u,claim}], gone:{id:{t,f}} }
+   State: { v, friends:[{id,name,color,face,u}], items:[{id,owner,title,cat,price,link,note,img,u,claim}], gone:{id:{t,f}}, photos:{id:dataURL} }
+   img: "" or an https image address or "p:<id>", which points into photos. Links leave photos out; tree files include them.
    claim: { n: change counter, on: bool, at: time, key: random receipt }. It never holds a name.
    ============================================================ */
 const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b % 36).toString(36)).join("");
 const Model = {
-  LIMIT: {friends: 60, items: 400},
+  LIMIT: {friends: 60, items: 400, photo: 60000, photos: 2.2e6},   // photo sizes in characters; browsers give a site about 2.5 to 5 million
   fresh(){
-    return {v:1, items:[], gone:{}, friends: CONFIG.crew.map((name,i) => ({
+    return {v:1, items:[], gone:{}, photos:{}, friends: CONFIG.crew.map((name,i) => ({
       id: "crew-" + name.toLowerCase().replace(/[^a-z0-9]+/g,"-"), name, color: i % CONFIG.colors.length, face: i % 8, u: 0}))};
   },
   safeUrl(s){
@@ -540,13 +559,18 @@ const Model = {
     if(!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = "https://" + s;
     try{ const u = new URL(s); return /^https?:$/.test(u.protocol) && u.hostname.includes(".") ? u.href.slice(0,500) : ""; }catch{ return ""; }
   },
+  safeImg(s){
+    if(/^p:[\w-]{1,40}$/.test(s)) return s;
+    const u = this.safeUrl(s); return u.startsWith("https:") ? u : "";
+  },
+  photo(state, it){ return !it.img ? "" : it.img.startsWith("p:") ? state.photos[it.img.slice(2)] || "" : it.img; },
   // Anything from storage or a link passes through here before the app touches it.
   clean(raw){
     const str = (x,n) => (typeof x === "string" ? x : "").replace(/[\u0000-\u0008\u000b-\u001f\u202a-\u202e\u2066-\u2069]/g,"").trim().slice(0,n);
     const int = (x,max) => Number.isInteger(x) && x >= 0 && x < max ? x : 0;
     const time = x => Number.isFinite(x) && x > 0 ? Math.min(x, Date.now() + 864e5) : 0;
     const okId = x => typeof x === "string" && /^[\w-]{1,40}$/.test(x) && x !== "__proto__";
-    const out = {v:1, friends:[], items:[], gone:{}}, F = new Set(), I = new Set();
+    const out = {v:1, friends:[], items:[], gone:{}, photos:{}}, F = new Set(), I = new Set();
     if(!raw || typeof raw !== "object") return out;
     for(const f of Array.isArray(raw.friends) ? raw.friends : []){
       if(!f || !okId(f.id) || F.has(f.id) || F.size >= this.LIMIT.friends) continue;
@@ -558,10 +582,15 @@ const Model = {
       const title = str(i.title,80); if(!title) continue;
       const c = i.claim;
       I.add(i.id); out.items.push({id:i.id, owner:i.owner, title, cat: CONFIG.categories.some(k => k.id === i.cat) ? i.cat : "any",
-        price:int(i.price,CONFIG.prices.length), link:this.safeUrl(str(i.link,500)), note:str(i.note,240), u:time(i.u),
+        price:int(i.price,CONFIG.prices.length), link:this.safeUrl(str(i.link,500)), note:str(i.note,240), img:this.safeImg(str(i.img,500)), u:time(i.u),
         claim: c && typeof c === "object" ? {n:int(c.n,1e6), on:c.on === true, at:time(c.at), key:okId(c.key) ? c.key : "x"} : null});
     }
     for(const [id,g] of Object.entries(raw.gone || {}).slice(-500)) if(okId(id) && g) out.gone[id] = {t:time(g.t), f:okId(g.f) ? g.f : ""};
+    let room = this.LIMIT.photos;                        // keep only photos a wish still uses, and only real images
+    for(const i of out.items) if(i.img.startsWith("p:")){
+      const id = i.img.slice(2), d = raw.photos && Object.hasOwn(raw.photos,id) && raw.photos[id];
+      if(!out.photos[id] && typeof d === "string" && d.length <= this.LIMIT.photo && d.length <= room && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(d)){ out.photos[id] = d; room -= d.length; }
+    }
     return out;
   },
   betterClaim(a,b){
@@ -580,10 +609,10 @@ const Model = {
     const ca = new Map(a.items.map(i => [i.id,i.claim])), cb = new Map(b.items.map(i => [i.id,i.claim]));
     const items = [...newest(a.items,b.items).values()].filter(i => alive(i) && ids.has(i.owner))
       .map(i => ({...i, claim:this.betterClaim(ca.get(i.id) || null, cb.get(i.id) || null)}));
-    return this.clean({v:1, friends, items, gone});
+    return this.clean({v:1, friends, items, gone, photos:{...b.photos,...a.photos}});
   },
   only(state, friendId){
-    return {v:1, friends:state.friends.filter(f => f.id === friendId), items:state.items.filter(i => i.owner === friendId),
+    return {v:1, photos:state.photos, friends:state.friends.filter(f => f.id === friendId), items:state.items.filter(i => i.owner === friendId),
       gone:Object.fromEntries(Object.entries(state.gone).filter(([,g]) => g.f === friendId))};
   },
   // ---- URL encoding: compact arrays, then deflate, then base64url ----
@@ -591,7 +620,7 @@ const Model = {
     const cats = CONFIG.categories.map(c => c.id);
     const json = JSON.stringify([1,
       s.friends.map(f => [f.id,f.name,f.color,f.face,f.u]),
-      s.items.map(i => [i.id,s.friends.findIndex(f => f.id === i.owner),i.title,cats.indexOf(i.cat),i.price,i.link,i.note,i.u,i.claim ? [i.claim.n,+i.claim.on,i.claim.at,i.claim.key] : 0]),
+      s.items.map(i => [i.id,s.friends.findIndex(f => f.id === i.owner),i.title,cats.indexOf(i.cat),i.price,i.link,i.note,i.u,i.claim ? [i.claim.n,+i.claim.on,i.claim.at,i.claim.key] : 0, ...(i.img ? [i.img] : [])]),
       Object.entries(s.gone).map(([id,g]) => [id,g.t,g.f])]);
     let bytes = new TextEncoder().encode(json), tag = "j";
     if(window.CompressionStream){ try{ bytes = await this.pipe(bytes,new CompressionStream("deflate-raw")); tag = "z"; }catch{} }
@@ -606,7 +635,7 @@ const Model = {
     if(v !== 1) throw Error("unknown version");
     return this.clean({
       friends: fr.map(([id,name,color,face,u]) => ({id,name,color,face,u})),
-      items: it.map(([id,o,title,cat,price,link,note,u,c]) => ({id,owner:fr[o] && fr[o][0],title,cat:(CONFIG.categories[cat] || {}).id,price,link,note,u,claim:c ? {n:c[0],on:!!c[1],at:c[2],key:c[3]} : null})),
+      items: it.map(([id,o,title,cat,price,link,note,u,c,img]) => ({id,owner:fr[o] && fr[o][0],title,cat:(CONFIG.categories[cat] || {}).id,price,link,note,img,u,claim:c ? {n:c[0],on:!!c[1],at:c[2],key:c[3]} : null})),
       gone: Object.fromEntries((go || []).map(([id,t,f]) => [id,{t,f}]))
     });
   },
@@ -656,8 +685,8 @@ const Store = {
   friend(id){ return this.view.friends.find(f => f.id === id); },
   item(id){ return this.view.items.find(i => i.id === id); },
   get me(){ return this.state.friends.find(f => f.id === Prefs.data.viewer) || null; },
-  put(list, obj){
-    const s = this.state, had = s[list].some(o => o.id === obj.id), gone = {...s.gone}; delete gone[obj.id];
+  put(list, obj, photos){
+    const s = photos ? {...this.state, photos:{...this.state.photos,...photos}} : this.state, had = s[list].some(o => o.id === obj.id), gone = {...s.gone}; delete gone[obj.id];
     obj = {...obj, u:Date.now()};
     return this.commit({...s, gone, [list]: had ? s[list].map(o => o.id === obj.id ? obj : o) : [...s[list],obj]});
   },
@@ -1002,7 +1031,7 @@ const UI = {
     box.innerHTML = items.map((it,k) => {
       const f = Store.friend(it.owner), st = Store.status(it), p = slots[k], h = hash(it.id), isNew = this.known && !this.known.has(it.id);
       return `<li class="orn${st === "taken" || st === "mine" ? " taken" : ""}${isNew ? " new" : ""}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;--s:${p.s}px;--c:${CONFIG.colors[f.color][1]};--dur:${4 + h % 25/10}s;--del:-${h % 50/10}s">
-        <button type="button" data-item="${it.id}" aria-haspopup="dialog" aria-label="${esc(`${it.title}. ${f.name}'s wish. ${catName(it.cat)}, ${CONFIG.prices[it.price]}. ${this.statusText(it)}.`)}"><span class="aura"></span><span class="swing">${ornament(it.cat,f.color,st)}</span><span class="label" aria-hidden="true"><b>${esc(it.title)}</b><span>${esc(f.name)}</span></span></button></li>`;
+        <button type="button" data-item="${it.id}" aria-haspopup="dialog" aria-label="${esc(`${it.title}. ${f.name}'s wish. ${catName(it.cat)}, ${CONFIG.prices[it.price]}. ${it.img ? "Has a picture. " : ""}${this.statusText(it)}.`)}"><span class="aura"></span><span class="swing">${ornament(it.cat,f.color,st)}</span>${this.img(it,"badge")}<span class="label" aria-hidden="true"><b>${esc(it.title)}</b><span>${esc(f.name)}</span></span></button></li>`;
     }).join("");
     this.known = new Set([...(this.known || []),...Store.view.items.map(i => i.id)]);
     if(focusId && ids.has(focusId)) box.querySelector(`[data-item="${CSS.escape(focusId)}"]`)?.focus({preventScroll:true});
@@ -1016,11 +1045,14 @@ const UI = {
       : ["sprig","The branches are ready","Nothing is hanging here yet. The first ornament is yours if you want it.","Hang a wish","add"];
     el.innerHTML = `${mascot(who)}<h2>${esc(h)}</h2><p>${p}</p><button class="btn main" type="button" data-act="${act}">${btn}</button>`;
   },
+  img(it, cls, alt = ""){
+    const src = Model.photo(Store.view,it); return src ? `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" decoding="async" referrerpolicy="no-referrer" data-pic>` : "";
+  },
   showPeek(btn){
     if(TreeView.tall) return; const it = Store.item(btn.dataset.item); if(!it) return;
     const li = btn.parentElement, el = $("peek"), x = parseFloat(li.style.left), y = parseFloat(li.style.top), s = parseFloat(li.style.getPropertyValue("--s"));
-    el.innerHTML = `<b>${esc(it.title)}</b><p>${esc(Store.friend(it.owner).name)}, ${esc(CONFIG.prices[it.price].replace(/^[AU]/,c => c.toLowerCase()))}</p><p>${this.statusText(it)}</p>`;
-    const right = x < TreeView.W/2, w = 230; el.style.left = Math.max(0,Math.min(TreeView.W - w, right ? x + s*.7 : x - s*.7 - w)) + "px"; el.style.top = Math.min(y, TreeView.H - 120) + "px"; el.classList.add("on");
+    el.innerHTML = `${this.img(it,"")}<b>${esc(it.title)}</b><p>${esc(Store.friend(it.owner).name)}, ${esc(CONFIG.prices[it.price].replace(/^[AU]/,c => c.toLowerCase()))}</p><p>${this.statusText(it)}</p>`;
+    const right = x < TreeView.W/2, w = 230; el.style.left = Math.max(0,Math.min(TreeView.W - w, right ? x + s*.7 : x - s*.7 - w)) + "px"; el.style.top = Math.min(y, TreeView.H - (it.img ? 250 : 120)) + "px"; el.classList.add("on");
   },
   hidePeek(){ $("peek").classList.remove("on"); },
 
@@ -1030,6 +1062,7 @@ const UI = {
       mine:`You're giving this. ${esc(f.name)} can see it's claimed, but not by whom.`, taken: own ? "Someone is on it. Nab won't say who." : "Someone else has this one covered. Nab won't say who."}[st];
     $("detail").innerHTML = `<div class="dlg-head"><span class="muted">${esc(catName(it.cat))}</span><button class="icon" data-close type="button" aria-label="Close">✕</button></div>
       <div class="wish-top"><div class="pic">${ornament(it.cat,f.color,st)}</div><div><h2 id="detH">${esc(it.title)}</h2><p class="by">${face(f)}${esc(f.name)}</p></div></div>
+      ${this.img(it,"shot",`Picture of ${it.title}`) || (it.img ? `<p class="muted">${esc(own ? "This picture isn't on this device." : `${f.name} added a picture, but links can't carry photos. Ask for the tree file to see it.`)}</p>` : "")}
       <dl class="facts"><dt>Price</dt><dd>${esc(CONFIG.prices[it.price])}</dd>${it.note ? `<dt>Note</dt><dd>${esc(it.note)}</dd>` : ""}${it.link ? `<dt>Link</dt><dd><a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer nofollow">${esc(new URL(it.link).hostname.replace(/^www\./,""))}</a></dd>` : ""}</dl>
       <div class="status">${mascot("nab")}<p>${line}</p></div>
       <div class="row">${own ? `<button class="btn main" type="button" data-do="edit">Edit wish</button><button class="btn warn" type="button" data-do="remove">Take it down</button>`
@@ -1065,19 +1098,44 @@ const UI = {
     $("wTitle").value = it ? it.title : ""; $("wLink").value = it ? it.link : ""; $("wNote").value = it ? it.note : "";
     $("wPrice").innerHTML = CONFIG.prices.map((p,i) => `<option value="${i}"${i === (it ? it.price : 0) ? " selected" : ""}>${esc(p)}</option>`).join("");
     $("wCats").innerHTML = CONFIG.categories.map(c => `<label class="opt"><input type="radio" name="cat" value="${c.id}"${c.id === (it ? it.cat : "gift") ? " checked" : ""}>${ornament(c.id,me.color,"open")}${esc(c.name)}</label>`).join("");
-    this.invalid("wTitle","wErr",""); this.invalid("wLink","wLinkErr",""); this.open("dWish"); if(this.keys.matches) $("wTitle").focus();
+    this.setPhoto(it && it.img.startsWith("p:") ? {ref:it.img, src:Model.photo(Store.view,it)} : null); $("wImg").value = it && !it.img.startsWith("p:") ? it.img : "";
+    this.invalid("wImg","wImgErr",""); this.invalid("wTitle","wErr",""); this.invalid("wLink","wLinkErr",""); this.open("dWish"); if(this.keys.matches) $("wTitle").focus();
+  },
+  // photo: null, or {ref:"p:id", src:dataURL, fresh:true when it still has to be saved}
+  setPhoto(ph, err = ""){
+    this.photoJob = (this.photoJob || 0) + 1; this.photo = ph; $("wPhoto").value = ""; $("wPhotoErr").textContent = err; $("wThumb").hidden = !(ph && ph.src); if(ph && ph.src) $("wThumb").src = ph.src; else $("wThumb").removeAttribute("src");
+    $("wPhotoX").hidden = !ph; $("wImgRow").hidden = !!ph; $("wPhotoText").textContent = ph ? "Change photo" : "Choose a photo"; $("wSave").disabled = false;
+  },
+  // Shrinks a photo so dozens fit in browser storage. Redrawing it also drops hidden data such as location.
+  async readPhoto(file){
+    if(!file) return; const job = this.photoJob = (this.photoJob || 0) + 1; $("wPhotoErr").textContent = ""; $("wPhotoText").textContent = "Adding photo…"; $("wSave").disabled = true;
+    const url = URL.createObjectURL(file), pic = new Image(); let src = "";
+    try{
+      pic.src = url; await pic.decode(); const c = document.createElement("canvas"), g = c.getContext("2d");
+      for(const [size,q] of [[640,.78],[560,.7],[480,.62],[400,.5],[300,.45]]){
+        const k = Math.min(1,size/Math.max(pic.naturalWidth,pic.naturalHeight)); c.width = Math.max(1,Math.round(pic.naturalWidth*k)); c.height = Math.max(1,Math.round(pic.naturalHeight*k));
+        g.fillStyle = "#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(pic,0,0,c.width,c.height); src = c.toDataURL("image/jpeg",q); if(src.length <= Model.LIMIT.photo) break;
+      }
+    }catch{ src = ""; } finally{ URL.revokeObjectURL(url); }
+    if(job !== this.photoJob) return;                      // the form was reopened or another photo was picked meanwhile
+    if(!src || src.length > Model.LIMIT.photo) return this.setPhoto(this.photo,"That file can't be opened as a picture. Try a JPG or PNG.");
+    const used = Object.values(Store.state.photos).reduce((n,d) => n + d.length,0);
+    if(used + src.length > Model.LIMIT.photos) return this.setPhoto(this.photo,"This tree has no room for more photos. Paste an image link instead.");
+    this.setPhoto({ref:"p:" + uid(), src, fresh:true});
   },
   invalid(input, err, msg){ $(err).textContent = msg; $(input).setAttribute("aria-invalid", !!msg); if(msg) $(input).focus(); },
   async saveWish(){
     const title = $("wTitle").value.trim(), raw = $("wLink").value.trim(), link = Model.safeUrl(raw);
     this.invalid("wLink","wLinkErr", raw && !link ? "That link doesn't look right. It should start with https://" : "");
     this.invalid("wTitle","wErr", title ? "" : "Write what you're wishing for.");
-    if(!title || raw && !link) return;
+    const rawImg = this.photo ? "" : $("wImg").value.trim(), img = this.photo ? this.photo.ref : rawImg ? Model.safeImg(rawImg) : "";
+    if(rawImg && !img) this.invalid("wImg","wImgErr","That image link doesn't look right. It should start with https://"); else this.invalid("wImg","wImgErr","");
+    if(!title || raw && !link || rawImg && !img) return;
     const old = this.editing && Store.item(this.editing.id);
     if(!old && Store.state.items.length >= Model.LIMIT.items) return this.invalid("wTitle","wErr","The tree is full. Take a wish down first.");
-    const it = {id:old ? old.id : uid(), owner:old ? old.owner : Store.me.id, title, cat:$("wishForm").elements.cat.value, price:+$("wPrice").value, link, note:$("wNote").value.trim(), claim:old ? old.claim : null};
+    const it = {id:old ? old.id : uid(), owner:old ? old.owner : Store.me.id, title, cat:$("wishForm").elements.cat.value, price:+$("wPrice").value, link, note:$("wNote").value.trim(), img, claim:old ? old.claim : null};
     this.close(); if(!old){ if(this.filter !== "all") this.filter = Store.me.id; }
-    await Store.put("items",it);
+    await Store.put("items",it,this.photo && this.photo.fresh ? {[img.slice(2)]:this.photo.src} : null);
     if(old) return this.toast("Changes saved.");
     this.burst(it.id); Sound.play("add"); this.say(["Ooh, good taste.","It's up. I already read it twice.","Another one! The branch barely flinched."][hash(it.id) % 3]); this.toast("It's on the tree.");
   },
@@ -1121,9 +1179,22 @@ const UI = {
     $("shNative").hidden = !navigator.share; $("shCopy").textContent = "Copy link"; this.open("dShare"); return this.makeLink();
   },
   async makeLink(){
-    const w = $("shWhat").value, code = await Model.encode(w === "all" ? Store.state : Model.only(Store.state,w)), url = location.href.split("#")[0] + "#tree=" + code;
+    const s = this.shared(), pics = s.items.filter(i => i.img.startsWith("p:")).length, code = await Model.encode(s), url = location.href.split("#")[0] + "#tree=" + code;
+    $("shPhotos").hidden = !pics; $("shPhotos").textContent = `${pics === 1 ? "1 uploaded photo is" : pics + " uploaded photos are"} too big for a link. Send the tree as a file to include ${pics === 1 ? "it" : "them"}. Friends open it from this same Share screen.`;
     $("shLink").value = url; $("shCopy").textContent = "Copy link";
     $("shHint").textContent = location.protocol === "file:" ? "This page is open from a file, so the link only works on this computer. Put the site online to share it." : url.length > 8000 ? "This is a long link. Some chat apps may cut it, so try sharing one list at a time." : `${url.length.toLocaleString()} characters`;
+  },
+  shared(){ const w = $("shWhat").value; return w === "all" ? Store.state : Model.only(Store.state,w); },
+  async sendFile(){
+    const file = new File([JSON.stringify(Model.clean(this.shared()))],"mga-faqs-wishlist-tree.txt",{type:"text/plain"});
+    if(!this.keys.matches && navigator.canShare && navigator.canShare({files:[file]})){ try{ return await navigator.share({files:[file]}); }catch(e){ if(e.name === "AbortError") return; } }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href),5000); this.toast("Tree file saved. Send it to the group chat.");
+  },
+  async openFile(file){
+    $("shOpen").value = ""; if(!file) return; let s = null;
+    try{ if(file.size < 6e6) s = Model.clean(JSON.parse(await file.text())); }catch{}
+    if(!s || !s.friends.length) return this.toast("That isn't a tree file. Look for mga-faqs-wishlist-tree.txt.");
+    this.receive(s);
   },
   async copy(){
     const inp = $("shLink"); let ok = false;
@@ -1135,7 +1206,10 @@ const UI = {
     history.replaceState(null,"",location.pathname + location.search);   // so a refresh doesn't ask again
     try{ this.incoming = await Model.decode(m[1]); if(!this.incoming.friends.length && !Object.keys(this.incoming.gone).length) throw 0; }
     catch{ return this.toast("That link is broken or was cut short. Ask for a fresh one."); }
-    const s = this.incoming, names = s.friends.filter(f => s.items.some(i => i.owner === f.id)).map(f => f.name);
+    this.receive(this.incoming);
+  },
+  receive(s){
+    this.incoming = s; const names = s.friends.filter(f => s.items.some(i => i.owner === f.id)).map(f => f.name);
     $("incText").textContent = s.items.length ? `It has ${plural(s.items.length,"wish")} from ${names.length > 4 ? names.slice(0,3).join(", ") + ` and ${names.length - 3} more` : names.join(", ").replace(/, ([^,]*)$/," and $1")}.` : `It has ${plural(s.friends.length,"friend")} and no wishes yet.`;
     this.open("dIncoming");
   },
@@ -1179,6 +1253,8 @@ const UI = {
     on("profForm",e => { e.preventDefault(); this.saveProfile(); },"submit"); on("pLeave",() => this.leave());
     on("pColors",() => { const c = CONFIG.colors[+$("profForm").elements.color.value][1]; $("pFaces").querySelectorAll(".face").forEach(x => x.style.setProperty("--c",c)); },"change");
     on("wishForm",e => { e.preventDefault(); this.saveWish(); },"submit");
+    on("wPhoto",e => this.readPhoto(e.target.files[0]),"change"); on("wPhotoX",() => this.setPhoto(null)); on("shFile",() => this.sendFile()); on("shOpen",e => this.openFile(e.target.files[0]),"change");
+    document.addEventListener("error",e => { if(e.target.matches && e.target.matches("img[data-pic]")){ if(e.target.className === "shot"){ const p = document.createElement("p"); p.className = "muted"; p.textContent = "The picture link isn't loading."; e.target.replaceWith(p); } else e.target.remove(); } },true);
     on("shWhat",() => this.makeLink(),"change"); on("shCopy",() => this.copy()); on("shNative",() => navigator.share({title:"Mga Faqs Wishlist Tree 2026",url:$("shLink").value}).catch(() => {}));
     on("crewList",e => { const b = e.target.closest("[data-filter]"); if(!b) return; this.filter = b.dataset.filter; const sx = $("crewList").scrollLeft; this.renderCrew(); $("crewList").scrollLeft = sx; $("crewList").querySelector("[aria-pressed=true]").scrollIntoView({block:"nearest",inline:"center",behavior:calm.matches ? "auto" : "smooth"}); this.renderTree(); if(innerWidth < 768 && scrollY > $("tree").offsetTop - 70) scrollTo({top:$("tree").offsetTop - 70}); });
     on("empty",e => { const a = e.target.dataset.act; if(a === "add") this.asMe(() => this.wishForm()); if(a === "all"){ this.filter = "all"; this.render(); } if(a === "unopen"){ this.openOnly = $("openOnly").checked = false; this.renderTree(); } });
