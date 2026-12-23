@@ -47,7 +47,7 @@ python3 -m http.server 8000
 3. On GitHub, go to **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, then **main** and **/ (root)**, then **Save**.
 4. After a minute or two the site is at `https://tarravictor.github.io/wishlist-tree-2026/`.
 
-If your username or repo name differs, also update the four lines marked `(*)` near the top of `index.html`. Link previews need full URLs. Every other path is relative, so it works under any `/<repo>/` address.
+If your username or repo name differs, also update the two lines marked `(*)` near the top of `index.html`. Link previews need full URLs. Every other path is relative, so it works under any `/<repo>/` address.
 
 `.nojekyll` tells Pages to publish the files as they are, without running Jekyll.
 
@@ -108,7 +108,7 @@ extras/pages.yml    optional GitHub Actions workflow
 LICENSE             MIT
 ```
 
-**Icons:** browsers use the inline SVG favicon in `index.html`. `assets/favicon.png` is the fallback, and `assets/apple-touch-icon.png` is for iPhone home screens. To change the link preview, replace `assets/og-image.png` with another 1200×630 PNG.
+**Icons:** browsers use the inline SVG favicon in `index.html`. `assets/favicon.png` is the fallback, and `assets/apple-touch-icon.png` is for iPhone home screens. To change the link preview, replace `assets/thumbnail.jpg` with another 1200×630 JPG.
 
 ## Credits
 
