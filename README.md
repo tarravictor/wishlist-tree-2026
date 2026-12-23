@@ -13,6 +13,7 @@ Plain HTML, CSS and JavaScript in one file. No build step, no dependencies, no b
 - **A living tree** drawn on canvas, with ornaments whose shape shows the category and whose colour shows the person
 - **Wishes** with a picture, price range, link and note. Edit, remove and undo
 - **Secret claims.** A claimed ornament gets a ribbon and a tick. Nobody is told who claimed it
+- **Profile photos** next to each name (tap a face in the crew list to change it), small enough to travel in share links
 - **Filters** for one friend, or unclaimed wishes only
 - **Share links** that carry the tree inside the URL. Opening one merges it with what you already have
 - **Shake the tree**, snow, confetti, and optional sound (off by default)

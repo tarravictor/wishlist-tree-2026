@@ -131,6 +131,7 @@ svg{display:block}
 .me{display:flex;align-items:center;gap:.5rem;height:44px;padding:0 .9rem 0 .4rem;border-radius:22px;border:1px solid var(--line-strong);font-weight:600}
 .me.none{padding-left:.9rem}
 .face{width:32px;height:32px;flex:none;border-radius:50%;background:var(--c);color:#07211f}
+img.face{object-fit:cover;border:2px solid var(--c)}
 
 /* ---------- Page grid ---------- */
 main{display:grid;max-width:1560px;margin:auto;padding:0 clamp(1rem,3vw,2.5rem) 2rem;gap:1.25rem;grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "crew" "tree"}
@@ -152,6 +153,11 @@ main{display:grid;max-width:1560px;margin:auto;padding:0 clamp(1rem,3vw,2.5rem) 
 .crew ul::-webkit-scrollbar{display:none}
 .crew li{flex:none}
 .who{display:flex;align-items:center;gap:.6rem;min-height:48px;padding:.4rem .9rem .4rem .45rem;border-radius:24px;border:1px solid var(--line);background:var(--glass);font-weight:500;transition:border-color .2s,background .2s}
+.crew li{position:relative}
+.crew .who:not([data-filter=all]) .face{width:36px;height:36px}
+.facebtn{position:absolute;left:0;top:50%;width:46px;height:48px;margin-top:-24px;border-radius:24px}
+.facebtn svg{position:absolute;right:0;bottom:3px;width:18px;height:18px;padding:3px;border-radius:50%;background:var(--ink);color:var(--bg);transition:transform .2s var(--spring)}
+.facebtn:hover svg,.facebtn:active svg{transform:scale(1.25)}
 .who .n{color:var(--soft);font-variant-numeric:tabular-nums}
 .who[aria-pressed=true]{border-color:var(--ink);background:var(--line-strong)}
 .who .tag{font-size:.8125rem;color:var(--soft)}
@@ -189,6 +195,9 @@ main{display:grid;max-width:1560px;margin:auto;padding:0 clamp(1rem,3vw,2.5rem) 
 .stage.tall .orn .label{display:block;width:min(42vw,170px);margin:.35rem 0 0 calc(var(--s)/2);transform:translateX(-50%);padding:.4rem .6rem;border-radius:12px;background:var(--glass-solid);border:1px solid var(--line);font-size:.875rem;line-height:1.3}
 .label b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;overflow-wrap:anywhere}
 .label span{color:var(--soft)}
+.own{display:flex;align-items:center;gap:.4rem;margin-top:.2rem}
+.label .own{justify-content:center}
+.own .face{width:22px;height:22px;border-width:1px}
 .topper{position:absolute;left:50%;width:92px;height:92px;margin-left:-46px;border-radius:50%;z-index:4}
 .topper .mascot{width:100%;animation:float 5s ease-in-out infinite alternate;overflow:visible}
 @keyframes float{from{transform:translateY(-3px) rotate(-4deg)}to{transform:translateY(3px) rotate(4deg)}}
@@ -361,7 +370,7 @@ legend{margin-bottom:.4rem}
   .dlg{padding:0 1.25rem calc(1.25rem + env(safe-area-inset-bottom))}
   .dlg-head{position:sticky;top:0;z-index:3;margin:0 -1.25rem;padding:.9rem 1.25rem .6rem;background:var(--glass-solid)}
   .credit .dlg-head{width:calc(100% + 2.5rem)}
-  #wSave,#pSave{position:sticky;bottom:calc(.9rem + env(safe-area-inset-bottom));z-index:3;box-shadow:0 0 0 .9rem var(--glass-solid)}
+  #wSave,#pSave{flex:none;position:sticky;bottom:calc(.9rem + env(safe-area-inset-bottom));z-index:3;box-shadow:0 0 0 .9rem var(--glass-solid)}
   .opt{padding:.4rem .25rem}
   .opt svg{width:34px}
 }
@@ -448,14 +457,18 @@ legend{margin-bottom:.4rem}
   <div class="dlg-head"><h2 id="whoH">Who are you?</h2><button class="icon" data-close type="button" aria-label="Close">✕</button></div>
   <p class="muted">Pick your name so your wishes hang under it.</p>
   <div class="people" id="whoList"></div>
-  <div class="row"><button class="btn" id="whoNew" type="button">I'm not listed</button><button class="btn" id="whoEdit" type="button">Edit my profile</button></div>
+  <div class="row"><button class="btn" id="whoNew" type="button">I'm not listed</button><button class="btn" id="whoEdit" type="button">Change my pfp or name</button></div>
 </div></dialog>
 
 <dialog id="dProfile" aria-labelledby="profH"><form class="dlg" id="profForm" novalidate>
   <div class="dlg-head"><h2 id="profH">Add yourself</h2><button class="icon" data-close type="button" aria-label="Close">✕</button></div>
   <div class="field"><label for="pName">Name</label><input type="text" id="pName" maxlength="24" autocomplete="given-name" aria-describedby="pErr"><p class="err" id="pErr" role="alert"></p></div>
+  <fieldset><legend>Profile picture</legend>
+    <div class="pick"><img class="thumb" id="pThumb" alt="Your photo" style="border-radius:50%" hidden><span class="btn"><input type="file" id="pPhoto" accept="image/*" aria-label="Choose a profile photo"><span id="pPhotoText">Choose a photo</span></span><button class="icon" type="button" id="pPhotoX" aria-label="Remove photo" hidden>✕</button></div>
+    <p class="err" id="pPhotoErr" role="alert"></p>
+  </fieldset>
   <fieldset><legend>Colour</legend><div class="opts dots" id="pColors"></div></fieldset>
-  <fieldset><legend>Face</legend><div class="opts faces" id="pFaces"></div></fieldset>
+  <fieldset id="pFaceRow"><legend>Or pick a face</legend><div class="opts faces" id="pFaces"></div></fieldset>
   <button class="btn main" type="submit" id="pSave">Join the tree</button>
   <button class="btn warn" type="button" id="pLeave">Leave the tree</button>
 </form></dialog>
@@ -498,7 +511,7 @@ legend{margin-bottom:.4rem}
 <dialog id="dHelp" aria-labelledby="helpH"><div class="dlg">
   <div class="dlg-head"><h2 id="helpH">How it works</h2><button class="icon" data-close type="button" aria-label="Close">✕</button></div>
   <ol class="steps">
-    <li>Tap your name, or add yourself.</li>
+    <li>Tap your name, or add yourself. Tap a face in the crew list to change its picture.</li>
     <li>Hang a wish. Its shape shows the category and its colour shows whose it is.</li>
     <li>Tap an ornament to read it. If it isn't yours, claim it.</li>
     <li>Share the link so everyone's tree catches up.</li>
@@ -543,16 +556,16 @@ const CONFIG = {
 
 /* ============================================================
    Model: pure functions, no DOM
-   State: { v, friends:[{id,name,color,face,u}], items:[{id,owner,title,cat,price,link,note,img,u,claim}], gone:{id:{t,f}}, photos:{id:dataURL} }
+   State: { v, friends:[{id,name,color,face,pic,u}], items:[{id,owner,title,cat,price,link,note,img,u,claim}], gone:{id:{t,f}}, photos:{id:dataURL} }
    img: "" or an https image address or "p:<id>", which points into photos. Links leave photos out; tree files include them.
    claim: { n: change counter, on: bool, at: time, key: random receipt }. It never holds a name.
    ============================================================ */
 const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b % 36).toString(36)).join("");
 const Model = {
-  LIMIT: {friends: 60, items: 400, photo: 60000, photos: 2.2e6},   // photo sizes in characters; browsers give a site about 2.5 to 5 million
+  LIMIT: {friends: 60, pic: 5000, items: 400, photo: 60000, photos: 2.2e6},   // photo sizes in characters; browsers give a site about 2.5 to 5 million
   fresh(){
     return {v:1, items:[], gone:{}, photos:{}, friends: CONFIG.crew.map((name,i) => ({
-      id: "crew-" + name.toLowerCase().replace(/[^a-z0-9]+/g,"-"), name, color: i % CONFIG.colors.length, face: i % 8, u: 0}))};
+      id: "crew-" + name.toLowerCase().replace(/[^a-z0-9]+/g,"-"), name, color: i % CONFIG.colors.length, face: i % 8, pic: "", u: 0}))};
   },
   safeUrl(s){
     s = String(s || "").trim(); if(!s) return "";
@@ -575,7 +588,7 @@ const Model = {
     for(const f of Array.isArray(raw.friends) ? raw.friends : []){
       if(!f || !okId(f.id) || F.has(f.id) || F.size >= this.LIMIT.friends) continue;
       const name = str(f.name,24); if(!name) continue;
-      F.add(f.id); out.friends.push({id:f.id, name, color:int(f.color,CONFIG.colors.length), face:int(f.face,8), u:time(f.u)});
+      F.add(f.id); out.friends.push({id:f.id, name, color:int(f.color,CONFIG.colors.length), face:int(f.face,8), pic:typeof f.pic === "string" && f.pic.length <= this.LIMIT.pic && /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(f.pic) ? f.pic : "", u:time(f.u)});
     }
     for(const i of Array.isArray(raw.items) ? raw.items : []){
       if(!i || !okId(i.id) || I.has(i.id) || !F.has(i.owner) || I.size >= this.LIMIT.items) continue;
@@ -619,7 +632,7 @@ const Model = {
   async encode(s){
     const cats = CONFIG.categories.map(c => c.id);
     const json = JSON.stringify([1,
-      s.friends.map(f => [f.id,f.name,f.color,f.face,f.u]),
+      s.friends.map(f => [f.id,f.name,f.color,f.face,f.u, ...(f.pic ? [f.pic] : [])]),
       s.items.map(i => [i.id,s.friends.findIndex(f => f.id === i.owner),i.title,cats.indexOf(i.cat),i.price,i.link,i.note,i.u,i.claim ? [i.claim.n,+i.claim.on,i.claim.at,i.claim.key] : 0, ...(i.img ? [i.img] : [])]),
       Object.entries(s.gone).map(([id,g]) => [id,g.t,g.f])]);
     let bytes = new TextEncoder().encode(json), tag = "j";
@@ -634,7 +647,7 @@ const Model = {
     const [v,fr,it,go] = JSON.parse(new TextDecoder().decode(bytes));
     if(v !== 1) throw Error("unknown version");
     return this.clean({
-      friends: fr.map(([id,name,color,face,u]) => ({id,name,color,face,u})),
+      friends: fr.map(([id,name,color,face,u,pic]) => ({id,name,color,face,u,pic})),
       items: it.map(([id,o,title,cat,price,link,note,u,c,img]) => ({id,owner:fr[o] && fr[o][0],title,cat:(CONFIG.categories[cat] || {}).id,price,link,note,img,u,claim:c ? {n:c[0],on:!!c[1],at:c[2],key:c[3]} : null})),
       gone: Object.fromEntries((go || []).map(([id,t,f]) => [id,{t,f}]))
     });
@@ -788,7 +801,7 @@ const FACES = [
   `<path d="M8 13l3 3 3-3M18 13l3 3 3-3"/><path d="M11 20h10q-1 5-5 5t-5-5z" fill="currentColor"/>`,
   `<path d="M11 11v5M8.5 13.500h5M21 11v5M18.5 13.500h5M11 21q5 4 10 0"/>`
 ];
-const face = f => `<svg class="face" style="--c:${CONFIG.colors[f.color][1]}" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FACES[f.face]}</svg>`;
+const face = f => f.pic ? `<img class="face" style="--c:${CONFIG.colors[f.color][1]}" src="${esc(f.pic)}" alt="">` : `<svg class="face" style="--c:${CONFIG.colors[f.color][1]}" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FACES[f.face]}</svg>`;
 
 /* ============================================================
    TreeView: the canvas tree, the snow, and where ornaments hang
@@ -813,7 +826,7 @@ const TreeView = {
     stage.classList.toggle("tall",tall);
     const slots = [], n = items.length;
     if(tall){                                   // phones: one long tree, two staggered columns, labels under each ornament
-      const s = 74, step = 182, y0 = this.top + 74;
+      const s = 74, step = 188, y0 = this.top + 74;
       for(let i=0;i<n;i++){ const k = i - 1, right = k % 2; slots.push(i === 0 ? {x:W/2,y:y0,s} : {x:W*(right ? .745 : .255), y:y0 + 162 + Math.floor(k/2)*step + (right ? 70 : 0), s}); }
       const last = slots.length ? Math.max(...slots.map(p => p.y)) : 0;
       this.H = Math.max(540, last + 260); this.base = this.H - 74;
@@ -1002,7 +1015,7 @@ const UI = {
 
   render(){
     if(this.filter !== "all" && !Store.friend(this.filter)) this.filter = "all";
-    this.renderHeader(); this.renderCrew(); this.renderTree();
+    this.renderHeader(); this.renderCrew(); this.renderTree(); this.renderWho();
   },
   renderHeader(){
     const me = Store.me, b = $("meBtn"), v = Store.view, wishers = new Set(v.items.map(i => i.owner)).size;
@@ -1021,7 +1034,7 @@ const UI = {
   },
   renderCrew(){
     const v = Store.view, act = document.activeElement && document.activeElement.dataset.filter;
-    const row = (id,pic,name,n,tag) => `<li><button class="who" type="button" data-filter="${id}" aria-pressed="${this.filter === id}" aria-label="Show ${id === "all" ? "everyone's wishes" : esc(name) + "'s wishes"}, ${n}">${pic}<span class="nm">${esc(name)}${tag ? ` <span class="tag">(you)</span>` : ""}</span><span class="n">${n}</span></button></li>`;
+    const row = (id,pic,name,n,tag) => `<li><button class="who" type="button" data-filter="${id}" aria-pressed="${this.filter === id}" aria-label="Show ${id === "all" ? "everyone's wishes" : esc(name) + "'s wishes"}, ${n}">${pic}<span class="nm">${esc(name)}${tag ? ` <span class="tag">(you)</span>` : ""}</span><span class="n">${n}</span></button>${id === "all" ? "" : `<button class="facebtn" type="button" data-face="${id}" aria-label="Change ${esc(name)}'s picture" title="Change picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h4l1.5-3h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3"/></svg></button>`}</li>`;
     $("crewList").innerHTML = row("all",`<span class="everyone"></span>`,"Everyone",v.items.length) + [...v.friends].sort((a,b) => (Store.me && b.id === Store.me.id) - (Store.me && a.id === Store.me.id)).map(f => row(f.id,face(f),f.name,v.items.filter(i => i.owner === f.id).length,Store.me && Store.me.id === f.id)).join("");
     if(act) $("crewList").querySelector(`[data-filter="${CSS.escape(act)}"]`)?.focus({preventScroll:true});
   },
@@ -1031,7 +1044,7 @@ const UI = {
     box.innerHTML = items.map((it,k) => {
       const f = Store.friend(it.owner), st = Store.status(it), p = slots[k], h = hash(it.id), isNew = this.known && !this.known.has(it.id);
       return `<li class="orn${st === "taken" || st === "mine" ? " taken" : ""}${isNew ? " new" : ""}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;--s:${p.s}px;--c:${CONFIG.colors[f.color][1]};--dur:${4 + h % 25/10}s;--del:-${h % 50/10}s">
-        <button type="button" data-item="${it.id}" aria-haspopup="dialog" aria-label="${esc(`${it.title}. ${f.name}'s wish. ${catName(it.cat)}, ${CONFIG.prices[it.price]}. ${it.img ? "Has a picture. " : ""}${this.statusText(it)}.`)}"><span class="aura"></span><span class="swing">${ornament(it.cat,f.color,st)}</span>${this.img(it,"badge")}<span class="label" aria-hidden="true"><b>${esc(it.title)}</b><span>${esc(f.name)}</span></span></button></li>`;
+        <button type="button" data-item="${it.id}" aria-haspopup="dialog" aria-label="${esc(`${it.title}. ${f.name}'s wish. ${catName(it.cat)}, ${CONFIG.prices[it.price]}. ${it.img ? "Has a picture. " : ""}${this.statusText(it)}.`)}"><span class="aura"></span><span class="swing">${ornament(it.cat,f.color,st)}</span>${this.img(it,"badge")}<span class="label" aria-hidden="true"><b>${esc(it.title)}</b><span class="own">${face(f)}${esc(f.name)}</span></span></button></li>`;
     }).join("");
     this.known = new Set([...(this.known || []),...Store.view.items.map(i => i.id)]);
     if(focusId && ids.has(focusId)) box.querySelector(`[data-item="${CSS.escape(focusId)}"]`)?.focus({preventScroll:true});
@@ -1051,7 +1064,7 @@ const UI = {
   showPeek(btn){
     if(TreeView.tall) return; const it = Store.item(btn.dataset.item); if(!it) return;
     const li = btn.parentElement, el = $("peek"), x = parseFloat(li.style.left), y = parseFloat(li.style.top), s = parseFloat(li.style.getPropertyValue("--s"));
-    el.innerHTML = `${this.img(it,"")}<b>${esc(it.title)}</b><p>${esc(Store.friend(it.owner).name)}, ${esc(CONFIG.prices[it.price].replace(/^[AU]/,c => c.toLowerCase()))}</p><p>${this.statusText(it)}</p>`;
+    el.innerHTML = `${this.img(it,"")}<b>${esc(it.title)}</b><p class="own">${face(Store.friend(it.owner))}${esc(Store.friend(it.owner).name)}, ${esc(CONFIG.prices[it.price].replace(/^[AU]/,c => c.toLowerCase()))}</p><p>${this.statusText(it)}</p>`;
     const right = x < TreeView.W/2, w = 230; el.style.left = Math.max(0,Math.min(TreeView.W - w, right ? x + s*.7 : x - s*.7 - w)) + "px"; el.style.top = Math.min(y, TreeView.H - (it.img ? 250 : 120)) + "px"; el.classList.add("on");
   },
   hidePeek(){ $("peek").classList.remove("on"); },
@@ -1147,22 +1160,41 @@ const UI = {
   setMe(id, quiet){
     Prefs.set({viewer:id}); this.close(); this.render(); const then = this.afterPick; this.afterPick = null;
     if(!quiet) this.say(`Hi ${Store.me.name}. What are we wishing for?`);
-    if(then) then(); else if(!quiet) this.toast(`You're ${Store.me.name}.`,"Edit look",() => this.profileForm(Store.me));
+    if(then) then(); else if(!quiet) this.toast(`You're ${Store.me.name}.`,"Add a pfp",() => this.profileForm(Store.me));
   },
   profileForm(f){
     this.profile = f || null; const used = new Set(Store.state.friends.map(x => x.color)), free = CONFIG.colors.findIndex((_,i) => !used.has(i));
-    const cur = f || {color:Math.max(0,free), face:hash(uid()) % 8};
-    $("profH").textContent = f ? "Edit profile" : Store.me ? "Add a friend" : "Add yourself"; $("pSave").textContent = f ? "Save changes" : "Join the tree"; $("pName").value = f ? f.name : "";
+    this.setPic(f ? f.pic : ""); const cur = f || {color:Math.max(0,free), face:hash(uid()) % 8};
+    $("profH").textContent = f ? (Store.me && f.id === Store.me.id ? "Edit your profile" : `Edit ${f.name}`) : Store.me ? "Add a friend" : "Add yourself"; $("pSave").textContent = f ? "Save changes" : "Join the tree"; $("pName").value = f ? f.name : "";
     $("pColors").innerHTML = CONFIG.colors.map(([n,c],i) => `<label class="opt" title="${n}"><input type="radio" name="color" value="${i}" aria-label="${n}"${i === cur.color ? " checked" : ""}><span class="dot" style="--c:${c}"></span></label>`).join("");
     $("pFaces").innerHTML = FACES.map((_,i) => `<label class="opt"><input type="radio" name="face" value="${i}" aria-label="Face ${i + 1}"${i === cur.face ? " checked" : ""}>${face({color:cur.color,face:i})}</label>`).join("");
-    $("pLeave").hidden = !f; $("pLeave").textContent = "Leave the tree"; delete $("pLeave").dataset.sure; this.invalid("pName","pErr",""); this.open("dProfile"); if(!f && this.keys.matches) $("pName").focus();
+    $("pLeave").hidden = !(f && Store.me && f.id === Store.me.id); $("pLeave").textContent = "Leave the tree"; delete $("pLeave").dataset.sure; this.invalid("pName","pErr",""); this.open("dProfile"); if(!f && this.keys.matches) $("pName").focus();
+  },
+  setPic(src, err = ""){
+    this.pic = src || ""; this.picJob = (this.picJob || 0) + 1; $("pPhoto").value = ""; $("pPhotoErr").textContent = err; $("pThumb").hidden = $("pPhotoX").hidden = !src; if(src) $("pThumb").src = src; else $("pThumb").removeAttribute("src");
+    $("pFaceRow").hidden = !!src; $("pPhotoText").textContent = src ? "Change photo" : "Choose a photo"; $("pSave").disabled = false;
+  },
+  // Profile photos are cropped to a small square so they fit inside share links.
+  async readPic(file){
+    if(!file) return; this.setPic(this.pic); const job = this.picJob, url = URL.createObjectURL(file), im = new Image(); let src = ""; $("pSave").disabled = true;
+    try{
+      im.src = url; await im.decode(); const c = document.createElement("canvas"), g = c.getContext("2d"), w = im.naturalWidth, h = im.naturalHeight, m = Math.min(w,h);
+      for(const [size,q] of [[80,.7],[72,.6],[64,.5],[48,.45]]){
+        c.width = c.height = size; g.imageSmoothingQuality = "high"; g.fillStyle = "#fff"; g.fillRect(0,0,size,size);
+        // Portraits usually have the face above the middle, so crop a little higher.
+        g.drawImage(im,(w-m)/2,(h-m)*.35,m,m,0,0,size,size); src = c.toDataURL("image/webp",q); if(!src.startsWith("data:image/webp")) src = c.toDataURL("image/jpeg",q);
+        if(src.length <= 3200) break;
+      }
+    }catch{ src = ""; } finally{ URL.revokeObjectURL(url); }
+    if(job !== this.picJob) return;
+    src && src.length <= Model.LIMIT.pic ? this.setPic(src) : this.setPic(this.pic,"That file can't be opened as a picture. Try a JPG or PNG.");
   },
   async saveProfile(){
     const name = $("pName").value.trim(), F = $("profForm").elements, old = this.profile, adding = !old && Store.me;
     if(!name) return this.invalid("pName","pErr","Add a name first.");
     if(Store.state.friends.some(f => f.name.toLowerCase() === name.toLowerCase() && (!old || f.id !== old.id))) return this.invalid("pName","pErr",`There's already a ${name}. Add an initial to tell you apart.`);
     if(!old && Store.state.friends.length >= Model.LIMIT.friends) return this.invalid("pName","pErr","This tree already has the most friends it can hold.");
-    const f = {id:old ? old.id : uid(), name, color:+F.color.value, face:+F.face.value}; await Store.put("friends",f);
+    const f = {id:old ? old.id : uid(), name, color:+F.color.value, face:+F.face.value, pic:this.pic}; await Store.put("friends",f);
     if(old || adding){ this.close(); this.toast(old ? "Changes saved." : `${name} joined the tree.`); } else this.setMe(f.id);
   },
   leave(){
@@ -1253,10 +1285,11 @@ const UI = {
     on("profForm",e => { e.preventDefault(); this.saveProfile(); },"submit"); on("pLeave",() => this.leave());
     on("pColors",() => { const c = CONFIG.colors[+$("profForm").elements.color.value][1]; $("pFaces").querySelectorAll(".face").forEach(x => x.style.setProperty("--c",c)); },"change");
     on("wishForm",e => { e.preventDefault(); this.saveWish(); },"submit");
+    on("pPhoto",e => this.readPic(e.target.files[0]),"change"); on("pPhotoX",() => this.setPic(""));
     on("wPhoto",e => this.readPhoto(e.target.files[0]),"change"); on("wPhotoX",() => this.setPhoto(null)); on("shFile",() => this.sendFile()); on("shOpen",e => this.openFile(e.target.files[0]),"change");
     document.addEventListener("error",e => { if(e.target.matches && e.target.matches("img[data-pic]")){ if(e.target.className === "shot"){ const p = document.createElement("p"); p.className = "muted"; p.textContent = "The picture link isn't loading."; e.target.replaceWith(p); } else e.target.remove(); } },true);
     on("shWhat",() => this.makeLink(),"change"); on("shCopy",() => this.copy()); on("shNative",() => navigator.share({title:"Mga Faqs Wishlist Tree 2026",url:$("shLink").value}).catch(() => {}));
-    on("crewList",e => { const b = e.target.closest("[data-filter]"); if(!b) return; this.filter = b.dataset.filter; const sx = $("crewList").scrollLeft; this.renderCrew(); $("crewList").scrollLeft = sx; $("crewList").querySelector("[aria-pressed=true]").scrollIntoView({block:"nearest",inline:"center",behavior:calm.matches ? "auto" : "smooth"}); this.renderTree(); if(innerWidth < 768 && scrollY > $("tree").offsetTop - 70) scrollTo({top:$("tree").offsetTop - 70}); });
+    on("crewList",e => { const fb = e.target.closest("[data-face]"); if(fb) return Store.preview ? this.asMe() : this.profileForm(Store.friend(fb.dataset.face)); const b = e.target.closest("[data-filter]"); if(!b) return; this.filter = b.dataset.filter; const sx = $("crewList").scrollLeft; this.renderCrew(); $("crewList").scrollLeft = sx; $("crewList").querySelector("[aria-pressed=true]").scrollIntoView({block:"nearest",inline:"center",behavior:calm.matches ? "auto" : "smooth"}); this.renderTree(); if(innerWidth < 768 && scrollY > $("tree").offsetTop - 70) scrollTo({top:$("tree").offsetTop - 70}); });
     on("empty",e => { const a = e.target.dataset.act; if(a === "add") this.asMe(() => this.wishForm()); if(a === "all"){ this.filter = "all"; this.render(); } if(a === "unopen"){ this.openOnly = $("openOnly").checked = false; this.renderTree(); } });
     on("detail",e => { const b = e.target.closest("[data-do]"); if(b) this.detailAction(b.dataset.do); });
     const orns = $("orns"), at = e => e.target.closest && e.target.closest("[data-item]");
