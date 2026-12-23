@@ -8,7 +8,7 @@
     1. Open index.html in a browser, or visit the GitHub Pages URL.
     2. Tap your name (or add yourself), then "Hang a wish". Each wish becomes an ornament.
     3. Tap an ornament to read it. If it isn't yours, you can claim it in secret.
-    4. "Share" copies a link that carries the whole tree. Friends open it and tap "Add to my tree".
+    4. "Share" copies an invite link. Everyone who opens it sees the same tree, live.
 
   HOW TO CUSTOMISE
     Edit CONFIG at the top of the script: group names, price ranges, categories, ornament colours.
@@ -16,7 +16,8 @@
   HOW THE CODE IS ORGANISED (all in the <script> at the bottom)
     CONFIG    names, prices, categories, colours
     Model     cleaning, merging and link encoding of tree data (pure functions)
-    Storage   localStorage adapter: swap this one object for a real backend
+    Storage   the copy kept in this browser
+    Live      the shared tree: sends changes and listens for everyone else's
     Store     the only place tree data is changed
     Art       mascots and ornaments as inline SVG
     TreeView  the canvas tree and the ornament layout
@@ -130,6 +131,10 @@ svg{display:block}
 .top{display:flex;align-items:center;gap:.5rem;max-width:1560px;margin:auto;padding:1rem clamp(1rem,3vw,2.5rem)}
 .brand{display:flex;align-items:baseline;gap:.6rem;margin-right:auto;font:600 1.125rem/1 var(--display)}
 .brand small{font:400 .875rem/1 var(--body);color:var(--soft)}
+.live{display:flex;align-items:center;gap:.4rem;min-height:44px;padding:0 .5rem;font-size:.875rem;color:var(--soft)}
+.live i{width:9px;height:9px;border-radius:50%;background:#8a9a9a}
+.live[data-s=live] i{background:#35d6a0;box-shadow:0 0 10px #35d6a0}
+.live[data-s=offline] i,.live[data-s=connecting] i{background:#ffc857}
 .me{display:flex;align-items:center;gap:.5rem;height:44px;padding:0 .9rem 0 .4rem;border-radius:22px;border:1px solid var(--line-strong);font-weight:600}
 .me.none{padding-left:.9rem}
 .face{width:32px;height:32px;flex:none;border-radius:50%;background:var(--c);color:#07211f}
@@ -342,7 +347,9 @@ legend{margin-bottom:.4rem}
 }
 /* ---------- Phones ---------- */
 @media(max-width:767px){
-  .brand small,.wide{display:none}
+  .brand small,.wide,.live span{display:none}
+  .live{min-width:30px;justify-content:center;padding:0;margin-left:-.6rem;margin-right:auto}
+  .brand{margin-right:0}
   .top{padding-block:.75rem .5rem}
   main{display:flex;flex-direction:column;align-items:stretch;gap:.5rem}
   .intro{grid-template-columns:76px 1fr;column-gap:.9rem;align-items:center}
@@ -377,8 +384,8 @@ legend{margin-bottom:.4rem}
   .opt svg{width:34px}
 }
 @keyframes sheet{from{transform:translateY(60%);opacity:0}}
-@media(max-width:400px){.top{padding-inline:.75rem}.me{padding-right:.75rem}.me.none{padding-left:.75rem}.me .nm{max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.brand{font-size:1rem;line-height:1.05;width:min-content;white-space:normal}}
-@media(max-width:345px){#soundBtn{display:none}.top{gap:.4rem}.actions .btn{padding:0 .5rem;font-size:.9375rem}}
+@media(max-width:400px){#soundBtn{display:none}.top{padding-inline:.75rem}.me{padding-right:.75rem}.me.none{padding-left:.75rem}.me .nm{max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.brand{font-size:1rem;line-height:1.05;width:min-content;white-space:normal}}
+@media(max-width:345px){.top{gap:.4rem}.actions .btn{padding:0 .5rem;font-size:.9375rem}}
 
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition-duration:.01ms!important}
@@ -408,6 +415,7 @@ legend{margin-bottom:.4rem}
 
 <header class="top">
   <div class="brand">Mga Faqs <small>Wishlist Tree 2026</small></div>
+  <button class="live" id="live" type="button" data-s="off" hidden><i></i><span></span></button>
   <button class="me none" id="meBtn" type="button"></button>
   <button class="icon" id="soundBtn" type="button" aria-pressed="false" aria-label="Sound"></button>
   <button class="icon" id="themeBtn" type="button"></button>
@@ -455,6 +463,13 @@ legend{margin-bottom:.4rem}
 </footer>
 
 <!-- ---------- Dialogs ---------- -->
+<dialog id="dJoin" aria-labelledby="joinH"><form class="dlg" id="joinForm" novalidate>
+  <div class="dlg-head"><h2 id="joinH">Join the group tree</h2><button class="icon" data-close type="button" aria-label="Close">✕</button></div>
+  <div class="status"><span data-mascot="bobble"></span><p>Enter the group code once and you'll see everyone's wishes, live. Someone in the group chat has it.</p></div>
+  <div class="field"><label for="jCode">Group code</label><input type="text" id="jCode" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="FAQS-XXXX-XXXX" aria-describedby="jErr"><p class="err" id="jErr" role="alert"></p></div>
+  <button class="btn main" type="submit" id="jGo">Join</button>
+</form></dialog>
+
 <dialog id="dWho" aria-labelledby="whoH"><div class="dlg">
   <div class="dlg-head"><h2 id="whoH">Who are you?</h2><button class="icon" data-close type="button" aria-label="Close">✕</button></div>
   <p class="muted">Pick your name so your wishes hang under it.</p>
@@ -494,13 +509,13 @@ legend{margin-bottom:.4rem}
 
 <dialog id="dShare" aria-labelledby="shareH"><div class="dlg">
   <div class="dlg-head"><h2 id="shareH">Share a link</h2><button class="icon" data-close type="button" aria-label="Close">✕</button></div>
-  <p class="muted">The link carries the wishes inside it. Whoever opens it can add them to their own tree.</p>
-  <div class="field"><label for="shWhat">What to share</label><select id="shWhat"></select></div>
+  <p class="muted" id="shIntro"></p>
+  <div class="field" id="shLocal"><label for="shWhat">What to share</label><select id="shWhat"></select></div>
   <div class="field"><label for="shLink">Link</label><input type="text" id="shLink" readonly><small id="shHint"></small></div>
   <div class="row"><button class="btn main" type="button" id="shCopy">Copy link</button><button class="btn" type="button" id="shNative">Send with…</button></div>
   <p id="shPhotos" class="status" hidden></p>
-  <div class="row"><button class="btn" type="button" id="shFile">Send as a file</button><label class="btn filebtn"><input type="file" id="shOpen" aria-label="Open a tree file">Open a tree file</label></div>
-  <p class="muted">Links are a snapshot. After you add or claim something, send a fresh one so nobody buys the same gift twice. Claims travel as “taken”, never with a name.</p>
+  <div class="row" id="shFiles"><button class="btn" type="button" id="shFile">Send as a file</button><label class="btn filebtn"><input type="file" id="shOpen" aria-label="Open a tree file">Open a tree file</label></div>
+  <p class="muted" id="shSnap">Links are a snapshot. After you add or claim something, send a fresh one so nobody buys the same gift twice. Claims travel as “taken”, never with a name.</p>
 </div></dialog>
 
 <dialog id="dIncoming" aria-labelledby="incH"><div class="dlg">
@@ -516,10 +531,11 @@ legend{margin-bottom:.4rem}
     <li>Tap your name, or add yourself. Tap a face in the crew list to change its picture.</li>
     <li>Hang a wish. Its shape shows the category and its colour shows whose it is.</li>
     <li>Tap an ornament to read it. If it isn't yours, claim it.</li>
-    <li>Share the link so everyone's tree catches up.</li>
+    <li>Everything shows up for the whole group right away. Tap Share to invite someone.</li>
   </ol>
-  <div class="status"><span data-mascot="nab"></span><p>Nab guards the claims. A name is never saved into the tree or the link, only on the device that claimed. On a shared device, anyone can switch names, so claim on your own phone.</p></div>
+  <div class="status"><span data-mascot="nab"></span><p>Nab guards the claims. A name is never saved with the tree, only on the device that claimed. On a shared device, anyone can switch names, so claim on your own phone.</p></div>
   <label class="check"><input type="checkbox" role="switch" id="shield">Hide claim status on my own wishes</label>
+  <label class="check"><input type="checkbox" role="switch" id="soundSw">Sound</label>
   <div class="row"><button class="btn" type="button" id="demoBtn">See a sample tree</button><button class="btn warn" type="button" id="resetBtn">Clear this tree</button></div>
 </div></dialog>
 
@@ -542,8 +558,12 @@ legend{margin-bottom:.4rem}
    CONFIG: edit this part to make the tree yours
    ============================================================ */
 const CONFIG = {
+  // Live tree. Everyone who joins with the group code sees the same tree. Set to null to keep trees on each device only.
+  // This address isn't a password: the database only answers people who know the group code, which is never in this file.
+  live: { url: "https://mga-faqs-wishlist-default-rtdb.asia-southeast1.firebasedatabase.app" },
   storageKey: "mgafaqs.tree.v1",
   prefsKey: "mgafaqs.device.v1",
+  queueKey: "mgafaqs.queue.v1",
   // Names waiting on a fresh tree. Anyone else can add themselves.
   crew: ["Aivan","Andre","Bart","Gian","Jandrew","Liam","Mark","Sean","Shawn","Vik"],
   // Saved by position, so add new entries at the end of each list.
@@ -676,9 +696,104 @@ const Storage = {
 
 /* Things that belong to this device only and never go in a link. */
 const Prefs = {
-  data: {viewer:null, theme:"dark", sound:false, shield:false, receipts:{}},
+  data: {room:null, joined:null, viewer:null, theme:"dark", sound:false, shield:false, receipts:{}},
   load(){ try{ const d = JSON.parse(localStorage.getItem(CONFIG.prefsKey)); if(d && typeof d === "object") Object.assign(this.data,d); }catch{} if(!this.data.receipts) this.data.receipts = {}; },
   set(patch){ Object.assign(this.data,patch); try{ localStorage.setItem(CONFIG.prefsKey, JSON.stringify(this.data)); }catch{} }
+};
+
+/* ============================================================
+   Live: keeps this tree in step with the shared one (Firebase Realtime Database, over plain HTTP)
+   base  = what the server last told us
+   queue = our own changes it hasn't confirmed yet, kept across reloads so nothing is lost offline
+   What you see is always base with queue on top.
+   ============================================================ */
+const Live = {
+  base:null, queue:[], status:"off", es:null, busy:false, wait:1000,
+  get on(){ return !!(CONFIG.live && Prefs.data.room); },
+  tidy: code => String(code || "").toLowerCase().replace(/[^a-z0-9]/g,""),
+  pretty: room => room.toUpperCase().replace(/(.{4})(?=.)/g,"$1-"),
+  url(path = ""){ return `${CONFIG.live.url}/trees/${Prefs.data.room}${path}.json`; },
+  setStatus(s){ if(s !== this.status){ this.status = s; UI.renderLive(); } },
+  // true, false (wrong code) or null (no connection)
+  async check(room){
+    if(room.length < 8) return false;
+    try{ const a = await fetch(`${CONFIG.live.url}/trees/${room}/open.json`,{cache:"no-store"}); return a.ok ? (await a.json()) === true : a.status === 401 || a.status === 404 ? false : null; }catch{ return null; }
+  },
+  start(){
+    try{ this.queue = JSON.parse(localStorage.getItem(CONFIG.queueKey)) || []; }catch{ this.queue = []; }
+    if(!Array.isArray(this.queue)) this.queue = [];
+    this.listen();
+    const wake = () => { if(!this.on || document.hidden) return; if(!this.es || this.es.readyState === 2) this.listen(); this.flush(); };
+    addEventListener("online",wake); document.addEventListener("visibilitychange",wake); setInterval(wake,20000);
+  },
+  stop(){ if(this.es) this.es.close(); this.es = null; this.base = null; this.queue = []; this.saveQueue(); this.setStatus("off"); },
+  listen(){
+    if(!this.on) return; if(this.es) this.es.close(); if(this.status !== "live") this.setStatus("connecting");
+    const es = this.es = new EventSource(this.url()), set = (o,path,v) => {
+      const k = path.split("/").filter(Boolean); if(!k.length) return v && typeof v === "object" ? v : {};
+      let n = o; for(const x of k.slice(0,-1)) n = n[x] && typeof n[x] === "object" ? n[x] : (n[x] = {});
+      const last = k[k.length-1]; if(v === null) delete n[last]; else n[last] = v; return o;
+    };
+    this.set = set;
+    es.addEventListener("put",e => { if(es !== this.es) return; const m = JSON.parse(e.data), first = !this.base; this.base = set(this.base || {},m.path,m.data); this.arrived(first); });
+    es.addEventListener("patch",e => { if(es !== this.es) return; const m = JSON.parse(e.data); for(const [k,v] of Object.entries(m.data || {})) this.base = set(this.base || {},m.path + "/" + k,v); this.arrived(false); });
+    es.addEventListener("cancel",() => { es.close(); this.setStatus("offline"); });
+    es.onerror = () => { if(es === this.es) this.setStatus("offline"); };
+  },
+  arrived(first){
+    this.setStatus("live");
+    const before = new Set(Store.state.items.map(i => i.id)), local = Store.state;
+    if(first && Prefs.data.joined !== Prefs.data.room){          // first visit: bring along wishes already hung on this device
+      Prefs.set({joined:Prefs.data.room}); Store.state = this.view(); this.push(Store.state, Model.merge(Store.state,local));
+    }
+    Store.state = this.view(); Store.settle(); Store.cache(); Store.emit(); this.flush();
+    if(!first){ const it = Store.state.items.find(i => !before.has(i.id)), f = it && Store.state.friends.find(x => x.id === it.owner);
+      if(f && !(Store.me && Store.me.id === f.id)) UI.toast(`${f.name} just hung “${it.title}”.`); }
+  },
+  // server shape -> app shape
+  view(){
+    const raw = this.queue.reduce((o,patch) => { for(const [k,v] of Object.entries(patch)) o = this.set(o,k,v); return o; }, structuredClone(this.base || {}));
+    const list = o => Object.entries(o && typeof o === "object" ? o : {}).map(([id,v]) => ({...v,id})), at = new Map(), gone = raw.gone || {};
+    [...Store.state.friends,...Store.state.items].forEach((x,i) => at.set(x.id,i));
+    const order = (a,b) => (at.get(a.id) ?? 1e6) - (at.get(b.id) ?? 1e6) || a.u - b.u, have = new Set(Object.keys(raw.friends || {}));
+    const crew = Model.fresh().friends.filter(f => !have.has(f.id) && !gone[f.id]);
+    return Model.clean({friends:[...crew,...list(raw.friends)].sort(order), items:list(raw.items).map(i => ({...i,claim:(raw.claims || {})[i.id] || null})).sort(order), gone, photos:raw.photos || {}});
+  },
+  // Works out what changed between two states and queues only that, so people never overwrite each other's wishes.
+  push(prev, next){
+    const patch = {}, same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+    const friend = ({name,color,face,pic,u}) => ({name,color,face,pic,u}), item = ({owner,title,cat,price,link,note,img,u}) => ({owner,title,cat,price,link,note,img,u});
+    for(const [key,shape] of [["friends",friend],["items",item]]){
+      const old = new Map(prev[key].map(o => [o.id,o])), now = new Set(next[key].map(o => o.id));
+      for(const o of next[key]) if(!old.has(o.id) || !same(shape(old.get(o.id)),shape(o))) patch[`${key}/${o.id}`] = shape(o);
+      for(const id of old.keys()) if(!now.has(id)) patch[`${key}/${id}`] = null;
+    }
+    const was = new Map(prev.items.map(i => [i.id,i.claim])), used = new Set(next.items.filter(i => i.img.startsWith("p:")).map(i => i.img.slice(2)));
+    for(const i of next.items){ const o = was.get(i.id); if(i.claim && (!o || i.claim.n > o.n)) patch[`claims/${i.id}`] = i.claim; }
+    for(const [id,c] of was) if(c && !next.items.some(i => i.id === id)) patch[`claims/${id}`] = null;
+    for(const id of used) if(next.photos[id] && !prev.photos[id]) patch[`photos/${id}`] = next.photos[id];
+    for(const id of Object.keys(prev.photos)) if(!used.has(id)) patch[`photos/${id}`] = null;
+    for(const [id,g] of Object.entries(next.gone)) if(!same(g,prev.gone[id])) patch[`gone/${id}`] = g;
+    for(const id of Object.keys(prev.gone)) if(!next.gone[id]) patch[`gone/${id}`] = null;
+    if(Object.keys(patch).length){ this.queue.push(patch); this.saveQueue(); }
+  },
+  saveQueue(){ try{ this.queue.length ? localStorage.setItem(CONFIG.queueKey,JSON.stringify(this.queue)) : localStorage.removeItem(CONFIG.queueKey); }catch{} },
+  async flush(){
+    if(this.busy || !this.on || !this.base) return; this.busy = true;
+    try{
+      while(this.queue.length){
+        const patch = this.queue[0], room = Prefs.data.room, a = await fetch(this.url(),{method:"PATCH",body:JSON.stringify(patch)});
+        if(room !== Prefs.data.room) break;
+        if(!a.ok && a.status !== 401 && a.status !== 400) throw 0;               // server trouble: keep it and retry
+        this.queue.shift(); this.saveQueue();
+        if(a.ok) for(const [k,v] of Object.entries(patch)) this.base = this.set(this.base,k,v);
+        else { const c = Object.entries(patch).find(([k,v]) => k.startsWith("claims/") && v && v.on); UI.toast(c ? "Someone claimed that one just before you did." : "That change couldn't be saved. Try it again."); if(c){ const receipts = {...Prefs.data.receipts}; delete receipts[c[0].slice(7)]; Prefs.set({receipts}); this.listen(); } }
+        Store.state = this.view(); Store.settle(); Store.cache(); Store.emit();
+      }
+      this.wait = 1000; if(this.es && this.es.readyState === 1) this.setStatus("live");
+    }catch{ this.setStatus("offline"); setTimeout(() => this.flush(),this.wait); this.wait = Math.min(30000,this.wait*2); }
+    finally{ this.busy = false; }
+  }
 };
 
 /* ============================================================
@@ -690,20 +805,29 @@ const Store = {
   async init(){
     const saved = await Storage.load();
     if(saved) this.state = Model.clean(saved);
-    Storage.watch(s => { this.state = Model.clean(s); this.emit(); });
+    Storage.watch(s => { if(Live.on) return; this.state = Model.clean(s); this.emit(); });
   },
   on(fn){ this.subs.push(fn); },
   emit(){ this.subs.forEach(f => f()); },
   async commit(next){
+    if(Live.on && Live.base){ Live.push(this.state,next); this.state = Live.view(); this.emit(); this.cache(); Live.flush(); return; }
     this.state = next; this.emit();
     try{ await Storage.save(next); }catch{ UI.toast("This browser won't save the tree. Share a link before you close the tab."); }
+  },
+  cache(){ try{ Storage.save(this.state); }catch{} },          // a copy for opening the page offline
+  // If someone else's claim landed first, drop ours and say so.
+  settle(){
+    const receipts = {...Prefs.data.receipts}; let lost = null;
+    for(const [id,x] of Object.entries(receipts)){ const it = this.state.items.find(i => i.id === id); if(it && (!it.claim || it.claim.key !== x.key)){ if(it.claim && it.claim.on) lost = it.title; delete receipts[id]; } }   // a missing wish may come back with Undo
+    if(Object.keys(receipts).length !== Object.keys(Prefs.data.receipts).length) Prefs.set({receipts});
+    if(lost) UI.toast(`Someone claimed “${lost}” just before you did.`);
   },
   friend(id){ return this.view.friends.find(f => f.id === id); },
   item(id){ return this.view.items.find(i => i.id === id); },
   get me(){ return this.state.friends.find(f => f.id === Prefs.data.viewer) || null; },
   put(list, obj, photos){
     const s = photos ? {...this.state, photos:{...this.state.photos,...photos}} : this.state, had = s[list].some(o => o.id === obj.id), gone = {...s.gone}; delete gone[obj.id];
-    obj = {...obj, u:Date.now()};
+    obj = {...obj, u:Math.max(Date.now(),(s[list].find(o => o.id === obj.id)?.u || 0) + 1)};   // newer than the last version even if a clock is off
     return this.commit({...s, gone, [list]: had ? s[list].map(o => o.id === obj.id ? obj : o) : [...s[list],obj]});
   },
   removeItem(id){
@@ -1000,9 +1124,27 @@ const UI = {
   say(text){ $("bubble").textContent = text; const m = $("host").firstElementChild; m.classList.remove("hop"); void m.getBoundingClientRect(); m.classList.add("hop"); setTimeout(() => m.classList.remove("hop"),650); },
   open(id){ document.querySelectorAll("dialog[open]").forEach(d => d.close()); $(id).showModal(); $(id).scrollTop = 0; },
   close(){ document.querySelectorAll("dialog[open]").forEach(d => d.close()); },
+  renderLive(){
+    const el = $("live"), t = {live:"Live",connecting:"Connecting",offline:"Offline",off:"Not joined"}[Live.status]; el.hidden = !CONFIG.live; el.dataset.s = Live.status; el.querySelector("span").textContent = t;
+    el.setAttribute("aria-label",{live:"Live. Changes show up for everyone right away.",connecting:"Connecting to the group tree.",offline:"Offline. Your changes are kept and sent when you're back.",off:"Not joined. Enter the group code."}[Live.status]);
+    if(!CONFIG.live) return;
+    $("resetBtn").hidden = Live.on; $("shLocal").hidden = $("shFiles").hidden = $("shSnap").hidden = Live.on; $("shareH").textContent = Live.on ? "Invite the group" : "Share a link";
+    $("shIntro").textContent = Live.on ? "Anyone with this link sees the same tree, live. Send it to the group chat." : "The link carries the wishes inside it. Whoever opens it can add them to their own tree.";
+  },
+  askCode(then){ this.afterJoin = then || null; $("jCode").value = ""; this.invalid("jCode","jErr",""); this.open("dJoin"); if(this.keys.matches) $("jCode").focus(); },
+  async join(code, fromLink){
+    const room = Live.tidy(code); if(Prefs.data.room === room && Live.es) return;
+    $("jGo").disabled = true; const ok = await Live.check(room); $("jGo").disabled = false;
+    if(ok === false){ if(fromLink){ this.askCode(); } return this.invalid("jCode","jErr",fromLink ? "That invite link isn't right. Ask for the group code." : "That code isn't right. Check it with the group."); }
+    if(ok === null && !fromLink) return this.invalid("jCode","jErr","Can't reach the group tree. Check your connection and try again.");
+    if(Prefs.data.room && Prefs.data.room !== room) Live.stop();
+    Prefs.set({room}); this.close(); Live.listen(); this.renderLive(); const then = this.afterJoin; this.afterJoin = null;
+    this.toast("You're in. This tree is live."); if(then) then(); else if(!Store.me) this.pickName();
+  },
   // Runs fn once we know who is using the page and that the tree is editable.
   asMe(fn){
     if(Store.preview) return this.toast("You're only looking at this tree. Add it to yours to make changes.","Add it",() => this.addPreview());
+    if(CONFIG.live && !Live.on) return this.askCode(() => this.asMe(fn));
     if(Store.me) return fn();
     this.pickName(fn);
   },
@@ -1033,7 +1175,7 @@ const UI = {
     $("themeBtn").setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
     $("soundBtn").innerHTML = ic(`<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500z"/>` + (Prefs.data.sound ? `<path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>` : `<path d="M16 9.500l5 5M21 9.500l-5 5"/>`));
     $("soundBtn").setAttribute("aria-pressed", Prefs.data.sound);
-    $("banner").hidden = !Store.preview; $("shield").checked = Prefs.data.shield;
+    $("banner").hidden = !Store.preview; $("shield").checked = Prefs.data.shield; $("soundSw").checked = Prefs.data.sound;
   },
   renderCrew(){
     const v = Store.view, act = document.activeElement && document.activeElement.dataset.filter;
@@ -1078,19 +1220,20 @@ const UI = {
       mine:`You're giving this. ${esc(f.name)} can see it's claimed, but not by whom.`, taken: own ? "Someone is on it. Nab won't say who." : "Someone else has this one covered. Nab won't say who."}[st];
     $("detail").innerHTML = `<div class="dlg-head"><span class="muted">${esc(catName(it.cat))}</span><button class="icon" data-close type="button" aria-label="Close">✕</button></div>
       <div class="wish-top"><div class="pic">${ornament(it.cat,f.color,st)}</div><div><h2 id="detH">${esc(it.title)}</h2><p class="by">${face(f)}${esc(f.name)}</p></div></div>
-      ${this.img(it,"shot",`Picture of ${it.title}`) || (it.img ? `<p class="muted">${esc(own ? "This picture isn't on this device." : `${f.name} added a picture, but links can't carry photos. Ask for the tree file to see it.`)}</p>` : "")}
+      ${this.img(it,"shot",`Picture of ${it.title}`) || (it.img ? `<p class="muted">${esc(Live.on ? "The picture is still on its way." : own ? "This picture isn't on this device." : `${f.name} added a picture, but links can't carry photos. Ask for the tree file to see it.`)}</p>` : "")}
       <dl class="facts"><dt>Price</dt><dd>${esc(CONFIG.prices[it.price])}</dd>${it.note ? `<dt>Note</dt><dd>${esc(it.note)}</dd>` : ""}${it.link ? `<dt>Link</dt><dd><a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer nofollow">${esc(new URL(it.link).hostname.replace(/^www\./,""))}</a></dd>` : ""}</dl>
       <div class="status">${mascot("nab")}<p>${line}</p></div>
       <div class="row">${own ? `<button class="btn main" type="button" data-do="edit">Edit wish</button><button class="btn warn" type="button" data-do="remove">Take it down</button>`
         : st === "open" ? `<button class="btn main" type="button" data-do="claim">Claim this gift</button>` : st === "mine" ? `<button class="btn" type="button" data-do="release">Release my claim</button>` : `<button class="btn" type="button" data-close>Back to the tree</button>`}</div>`;
     $("detail").dataset.id = id; this.open("dDetail"); Sound.play("open");
   },
+  photosOf(items){ return Object.fromEntries(items.filter(i => i.img.startsWith("p:") && Store.state.photos[i.img.slice(2)]).map(i => [i.img.slice(2),Store.state.photos[i.img.slice(2)]])); },
   detailAction(what){
     const id = $("detail").dataset.id;
     if(what === "edit") return this.wishForm(id);
     if(what === "remove"){
-      const it = Store.item(id); this.close(); Store.removeItem(id);
-      return this.toast(`Took down “${it.title}”.`,"Undo",() => Store.put("items",it));
+      const it = Store.item(id), photos = this.photosOf([it]); this.close(); Store.removeItem(id);
+      return this.toast(`Took down “${it.title}”.`,"Undo",() => Store.put("items",it,photos));
     }
     this.asMe(() => {
       const it = Store.item(id); if(!it) return this.close(); const st = Store.status(it);
@@ -1098,7 +1241,7 @@ const UI = {
         if(it.owner === Store.me.id) return this.detail(id);
         if(st !== "open") return this.detail(id);
         this.close(); Store.setClaim(id,true); this.burst(id); Sound.play("claim"); this.say("Your secret's safe with Nab.");
-        this.toast("Claimed. Send a fresh link so nobody doubles up.","Share",() => this.share());
+        Live.on ? this.toast("Claimed. Everyone sees it as taken now.") : this.toast("Claimed. Send a fresh link so nobody doubles up.","Share",() => this.share());
       } else if(st === "mine"){ this.close(); Store.setClaim(id,false); this.toast("Claim released. It's up for grabs again."); }
     });
   },
@@ -1203,17 +1346,22 @@ const UI = {
   leave(){
     const b = $("pLeave"), f = this.profile, n = Store.state.items.filter(i => i.owner === f.id).length;
     if(!b.dataset.sure){ b.dataset.sure = 1; b.textContent = n ? `Leave and remove ${plural(n,"wish")}?` : "Yes, take me off"; return; }
-    const before = Store.state, viewer = Prefs.data.viewer; this.close(); Prefs.set({viewer:null}); Store.removeFriend(f.id);
-    this.toast(`${f.name} left the tree.`,"Undo",() => { Prefs.set({viewer}); const t = Date.now(), up = o => ({...o,u:t}); Store.commit({...before, friends:before.friends.map(x => x.id === f.id ? up(x) : x), items:before.items.map(x => x.owner === f.id ? up(x) : x)}); });
+    const items = Store.state.items.filter(i => i.owner === f.id), photos = this.photosOf(items), viewer = Prefs.data.viewer; this.close(); Prefs.set({viewer:null}); Store.removeFriend(f.id);
+    this.toast(`${f.name} left the tree.`,"Undo",() => {       // put back only what was theirs, in case others changed the tree meanwhile
+      Prefs.set({viewer}); const u = Date.now() + 1, now = Store.state, gone = {...now.gone}; [f,...items].forEach(o => delete gone[o.id]);
+      Store.commit({...now, gone, photos:{...now.photos,...photos}, friends:[...now.friends.filter(x => x.id !== f.id),{...f,u}], items:[...now.items,...items.map(i => ({...i,u}))]});
+    });
   },
 
   share(){
+    if(CONFIG.live && !Live.on && !Store.preview) return this.askCode(() => this.share());
     if(Store.preview) return this.toast("Add this tree to yours first, then share it.","Add it",() => this.addPreview());
     $("shWhat").innerHTML = `<option value="all">The whole tree</option>` + Store.state.friends.filter(f => Store.state.items.some(i => i.owner === f.id)).map(f => `<option value="${f.id}">Only ${esc(f.name)}'s list</option>`).join("");
     if(this.filter !== "all") $("shWhat").value = this.filter; if(!$("shWhat").value) $("shWhat").value = "all";
     $("shNative").hidden = !navigator.share; $("shCopy").textContent = "Copy link"; this.open("dShare"); return this.makeLink();
   },
   async makeLink(){
+    if(Live.on){ $("shLink").value = location.href.split("#")[0] + "#join=" + Prefs.data.room; $("shHint").textContent = `Group code: ${Live.pretty(Prefs.data.room)}. Keep it inside the group, since anyone who has it can edit the tree.`; return; }
     const s = this.shared(), pics = s.items.filter(i => i.img.startsWith("p:")).length, code = await Model.encode(s), url = location.href.split("#")[0] + "#tree=" + code;
     $("shPhotos").hidden = !pics; $("shPhotos").textContent = `${pics === 1 ? "1 uploaded photo is" : pics + " uploaded photos are"} too big for a link. Send the tree as a file to include ${pics === 1 ? "it" : "them"}. Friends open it from this same Share screen.`;
     $("shLink").value = url; $("shCopy").textContent = "Copy link";
@@ -1237,6 +1385,7 @@ const UI = {
     $("shCopy").textContent = ok ? "Link copied" : "Press Ctrl or ⌘ + C to copy";
   },
   async readHash(){
+    const j = location.hash.match(/^#join=([\w-]+)$/); if(j && CONFIG.live) return this.join(j[1],true);   // the code stays in the address so "Open in browser" keeps it
     const m = location.hash.match(/^#tree=(.+)$/); if(!m) return;
     history.replaceState(null,"",location.pathname + location.search);   // so a refresh doesn't ask again
     try{ this.incoming = await Model.decode(m[1]); if(!this.incoming.friends.length && !Object.keys(this.incoming.gone).length) throw 0; }
@@ -1275,8 +1424,9 @@ const UI = {
   bind(){
     const on = (id,fn,ev = "click") => $(id).addEventListener(ev,fn);
     on("addBtn",() => this.asMe(() => this.wishForm())); on("shakeBtn",() => this.shake()); on("shareBtn",() => this.share());
-    on("meBtn",() => this.pickName()); on("joinBtn",() => Store.preview ? this.asMe() : Store.me ? this.profileForm() : this.pickName());
+    on("meBtn",() => CONFIG.live && !Live.on ? this.askCode() : this.pickName()); on("live",() => Live.on ? this.toast($("live").getAttribute("aria-label")) : this.askCode()); on("joinForm",e => { e.preventDefault(); this.join($("jCode").value); },"submit"); on("joinBtn",() => Store.preview || CONFIG.live && !Live.on ? this.asMe(() => this.pickName()) : Store.me ? this.profileForm() : this.pickName());
     on("themeBtn",() => { Prefs.set({theme:Prefs.data.theme === "light" ? "dark" : "light"}); this.renderHeader(); TreeView.draw(performance.now()); });
+    on("soundSw",() => $("soundBtn").click(),"change");
     on("soundBtn",() => { Prefs.set({sound:!Prefs.data.sound}); this.renderHeader(); Sound.play("claim"); });
     on("helpBtn",() => this.open("dHelp")); on("topper",() => { this.open("dCredit"); Sound.play("open"); }); on("egg",() => this.poke());
     on("shield",e => { Prefs.set({shield:e.target.checked}); this.renderTree(); },"change"); on("openOnly",e => { this.openOnly = e.target.checked; this.renderTree(); },"change");
@@ -1292,7 +1442,7 @@ const UI = {
     on("wPhoto",e => this.readPhoto(e.target.files[0]),"change"); on("wPhotoX",() => this.setPhoto(null)); on("shFile",() => this.sendFile()); on("shOpen",e => this.openFile(e.target.files[0]),"change");
     document.addEventListener("error",e => { if(e.target.matches && e.target.matches("img[data-pic]")){ if(e.target.className === "shot"){ const p = document.createElement("p"); p.className = "muted"; p.textContent = "The picture link isn't loading."; e.target.replaceWith(p); } else e.target.remove(); } },true);
     on("shWhat",() => this.makeLink(),"change"); on("shCopy",() => this.copy()); on("shNative",() => navigator.share({title:"Mga Faqs Wishlist Tree 2026",url:$("shLink").value}).catch(() => {}));
-    on("crewList",e => { const fb = e.target.closest("[data-face]"); if(fb) return Store.preview ? this.asMe() : this.profileForm(Store.friend(fb.dataset.face)); const b = e.target.closest("[data-filter]"); if(!b) return; this.filter = b.dataset.filter; const sx = $("crewList").scrollLeft; this.renderCrew(); $("crewList").scrollLeft = sx; $("crewList").querySelector("[aria-pressed=true]").scrollIntoView({block:"nearest",inline:"center",behavior:calm.matches ? "auto" : "smooth"}); this.renderTree(); if(innerWidth < 768 && scrollY > $("tree").offsetTop - 70) scrollTo({top:$("tree").offsetTop - 70}); });
+    on("crewList",e => { const fb = e.target.closest("[data-face]"); if(fb) { if(Store.preview) return this.asMe(); const id = fb.dataset.face, go = () => this.profileForm(Store.friend(id)); return CONFIG.live && !Live.on ? this.askCode(go) : go(); } const b = e.target.closest("[data-filter]"); if(!b) return; this.filter = b.dataset.filter; const sx = $("crewList").scrollLeft; this.renderCrew(); $("crewList").scrollLeft = sx; $("crewList").querySelector("[aria-pressed=true]").scrollIntoView({block:"nearest",inline:"center",behavior:calm.matches ? "auto" : "smooth"}); this.renderTree(); if(innerWidth < 768 && scrollY > $("tree").offsetTop - 70) scrollTo({top:$("tree").offsetTop - 70}); });
     on("empty",e => { const a = e.target.dataset.act; if(a === "add") this.asMe(() => this.wishForm()); if(a === "all"){ this.filter = "all"; this.render(); } if(a === "unopen"){ this.openOnly = $("openOnly").checked = false; this.renderTree(); } });
     on("detail",e => { const b = e.target.closest("[data-do]"); if(b) this.detailAction(b.dataset.do); });
     const orns = $("orns"), at = e => e.target.closest && e.target.closest("[data-item]");
@@ -1319,9 +1469,10 @@ const UI = {
 
 (async function(){
   document.querySelectorAll("[data-mascot]").forEach(el => el.innerHTML = mascot(el.dataset.mascot));
-  Prefs.load(); await Store.init(); FX.size(); FX.snow(innerWidth < 700 ? 16 : 34); UI.bind(); Store.on(() => UI.render()); UI.render(); TreeView.start(); UI.welcome();
+  Prefs.load(); await Store.init(); FX.size(); FX.snow(innerWidth < 700 ? 16 : 34); UI.bind(); Store.on(() => UI.render()); UI.render(); UI.renderLive(); Live.start(); TreeView.start(); UI.welcome();
   UI.say(Store.state.items.length ? "Tap an ornament to peek inside!" : Store.me ? `Welcome back, ${Store.me.name}.` : "I'm Bobble. Tap your name and hang the first one!");
   await UI.readHash();
+  if(CONFIG.live && !Live.on && !/^#/.test(location.hash) && !document.querySelector("dialog[open]")) setTimeout(() => { if(!document.querySelector("dialog[open]") && !Live.on && !Store.preview) UI.askCode(); },1500);
 })();
 </script>
 </body>

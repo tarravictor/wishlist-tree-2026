@@ -1,0 +1,39 @@
+{
+  "rules": {
+    "trees": {
+      "$room": {
+        ".read": "data.child('open').val() === true",
+        "friends": {
+          "$id": {
+            ".write": "root.child('trees').child($room).child('open').val() === true",
+            ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 24 && (!newData.child('pic').exists() || (newData.child('pic').isString() && newData.child('pic').val().length <= 5000)) && newData.child('color').isNumber() && newData.child('face').isNumber() && newData.child('u').isNumber() && newData.child('u').val() <= now + 86400000 && (!data.exists() || newData.child('u').val() >= data.child('u').val())"
+          }
+        },
+        "items": {
+          "$id": {
+            ".write": "root.child('trees').child($room).child('open').val() === true",
+            ".validate": "newData.child('title').isString() && newData.child('title').val().length <= 80 && newData.child('owner').isString() && newData.child('owner').val().length <= 40 && (!newData.child('cat').exists() || (newData.child('cat').isString() && newData.child('cat').val().length <= 20)) && (!newData.child('link').exists() || (newData.child('link').isString() && newData.child('link').val().length <= 500)) && (!newData.child('note').exists() || (newData.child('note').isString() && newData.child('note').val().length <= 240)) && (!newData.child('img').exists() || (newData.child('img').isString() && newData.child('img').val().length <= 500)) && newData.child('price').isNumber() && newData.child('u').isNumber() && newData.child('u').val() <= now + 86400000 && (!data.exists() || newData.child('u').val() >= data.child('u').val())"
+          }
+        },
+        "claims": {
+          "$id": {
+            ".write": "root.child('trees').child($room).child('open').val() === true",
+            ".validate": "newData.child('n').isNumber() && newData.child('on').isBoolean() && newData.child('at').isNumber() && newData.child('key').isString() && newData.child('key').val().length <= 40 && (!data.exists() || newData.child('n').val() > data.child('n').val() || newData.child('key').val() === data.child('key').val())"
+          }
+        },
+        "gone": {
+          "$id": {
+            ".write": "root.child('trees').child($room).child('open').val() === true",
+            ".validate": "newData.child('t').isNumber() && (!newData.child('f').exists() || (newData.child('f').isString() && newData.child('f').val().length <= 40))"
+          }
+        },
+        "photos": {
+          "$id": {
+            ".write": "root.child('trees').child($room).child('open').val() === true",
+            ".validate": "newData.isString() && newData.val().length <= 60000 && newData.val().beginsWith('data:image/')"
+          }
+        }
+      }
+    }
+  }
+}
